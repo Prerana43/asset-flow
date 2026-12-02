@@ -1,5 +1,6 @@
 
 import prisma from "../config/prisma.js";
+import { parse } from "csv-parse/sync";
 
 // GET ALL CATALOGUE ITEMS
 export const getItems = async (req, res) => {
@@ -373,3 +374,110 @@ export const assignCustodians = async (req, res) => {
     });
   }
 };
+
+
+export const importItemsCSV = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Please upload a CSV file.",
+      });
+    }
+
+    const records = parse(req.file.buffer, {
+      columns: true,
+      skip_empty_lines: true,
+      trim: true,
+      bom: true,
+      relax_column_count: false,
+    });
+
+    const requiredColumns = ["title", "category", "code"];
+
+    const headers = Object.keys(records[0] || {});
+
+    const missingColumns = requiredColumns.filter(
+      (column) => !headers.includes(column)
+    );
+
+    if (missingColumns.length > 0) {
+      return res.status(400).json({
+        message: "CSV is missing required columns.",
+        missingColumns,
+      });
+    }
+
+    const results = [];
+
+    for (let index = 0; index < records.length; index++) {
+      const row = records[index];
+      const rowNumber = index + 2;
+
+      try {
+        const title = row.title?.trim();
+        const category = row.category?.trim();
+        const code = row.code?.trim();
+        const description = row.description?.trim() || null;
+
+        if (!title || !category || !code) {
+          throw new Error(
+            "Title, category and code are required."
+          );
+        }
+
+        const existingItem = await prisma.item.findUnique({
+          where: { code },
+        });
+
+        if (existingItem) {
+          throw new Error("An item with this code already exists.");
+        }
+
+        const item = await prisma.item.create({
+          data: {
+            title,
+            category,
+            code,
+            description,
+          },
+        });
+
+        results.push({
+          row: rowNumber,
+          success: true,
+          item,
+        });
+      } catch (error) {
+        results.push({
+          row: rowNumber,
+          success: false,
+          error: error.message,
+        });
+      }
+    }
+
+    const successful = results.filter(
+      (result) => result.success
+    ).length;
+
+    const failed = results.length - successful;
+
+    return res.status(200).json({
+      message: "CSV import processed.",
+      summary: {
+        total: results.length,
+        successful,
+        failed,
+      },
+      results,
+    });
+  } catch (error) {
+    console.error("CSV import error:", error);
+
+    return res.status(400).json({
+      message: "Failed to process CSV file.",
+      error: error.message,
+    });
+  }
+};
+

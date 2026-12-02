@@ -699,3 +699,197 @@ export const getAllLoans = async (req, res) => {
     });
   }
 };
+
+
+export const bulkReturnLoans = async (req, res) => {
+  try {
+    const { loanIds, note } = req.body;
+
+    if (!Array.isArray(loanIds) || loanIds.length === 0) {
+      return res.status(400).json({
+        message: "Please provide an array of loan IDs.",
+      });
+    }
+
+    if (loanIds.length > 100) {
+      return res.status(400).json({
+        message: "You can return a maximum of 100 loans at once.",
+      });
+    }
+
+    if (!loanIds.every((id) => typeof id === "string" && id.trim())) {
+      return res.status(400).json({
+        message: "Every loan ID must be a valid string.",
+      });
+    }
+
+    const results = [];
+
+    for (const rawId of loanIds) {
+      const loanId = rawId.trim();
+
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          const update = await tx.loan.updateMany({
+            where: {
+              id: loanId,
+              status: "ISSUED",
+            },
+            data: {
+              status: "RETURNED",
+              returnedAt: new Date(),
+            },
+          });
+
+          if (update.count !== 1) {
+            const existingLoan = await tx.loan.findUnique({
+              where: { id: loanId },
+              select: { status: true },
+            });
+
+            return {
+              loanId,
+              success: false,
+              error: existingLoan
+                ? `Loan cannot be returned because its status is ${existingLoan.status}.`
+                : "Loan not found.",
+            };
+          }
+
+          await tx.loanEvent.create({
+            data: {
+              loanId,
+              actorId: req.user.id,
+              eventType: "RETURNED",
+              note: typeof note === "string" ? note.trim() || null : null,
+            },
+          });
+
+          return {
+            loanId,
+            success: true,
+            message: "Loan returned successfully.",
+          };
+        });
+
+        results.push(result);
+      } catch (error) {
+        console.error(`Bulk return failed for loan ${loanId}:`, error);
+
+        results.push({
+          loanId,
+          success: false,
+          error: "An unexpected error occurred while returning this loan.",
+        });
+      }
+    }
+
+    const successful = results.filter((result) => result.success).length;
+    const failed = results.length - successful;
+
+    return res.status(200).json({
+      message: "Bulk return operation completed.",
+      summary: {
+        total: results.length,
+        successful,
+        failed,
+      },
+      results,
+    });
+  } catch (error) {
+    console.error("Bulk return error:", error);
+
+    return res.status(500).json({
+      message: "Failed to process bulk returns.",
+    });
+  }
+};
+
+
+export const exportIssuedLoansCSV = async (req, res) => {
+  try {
+    const loans = await prisma.loan.findMany({
+      where: {
+        status: "ISSUED",
+      },
+      include: {
+        item: {
+          select: {
+            title: true,
+            category: true,
+            code: true,
+          },
+        },
+        borrower: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: {
+        dueDate: "asc",
+      },
+    });
+
+    const escapeCSV = (value) => {
+      const text = value == null ? "" : String(value);
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      "Loan ID",
+      "Asset Title",
+      "Category",
+      "Asset Code",
+      "Borrower Name",
+      "Borrower Email",
+      "Issued Date",
+      "Due Date",
+      "Loan Status",
+      "Overdue",
+    ];
+
+    const rows = loans.map((loan) => {
+      const now = new Date();
+      const isOverdue =
+        loan.dueDate && new Date(loan.dueDate) < now;
+
+      return [
+        loan.id,
+        loan.item.title,
+        loan.item.category,
+        loan.item.code,
+        loan.borrower.name,
+        loan.borrower.email,
+        loan.issuedAt
+          ? new Date(loan.issuedAt).toISOString()
+          : "",
+        loan.dueDate
+          ? new Date(loan.dueDate).toISOString()
+          : "",
+        loan.status,
+        isOverdue ? "Yes" : "No",
+      ];
+    });
+
+    const csv = [
+      headers.map(escapeCSV).join(","),
+      ...rows.map((row) => row.map(escapeCSV).join(",")),
+    ].join("\r\n");
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="issued-assets.csv"'
+    );
+
+    return res.status(200).send("\uFEFF" + csv);
+  } catch (error) {
+    console.error("CSV export error:", error);
+
+    return res.status(500).json({
+      message: "Failed to export issued loans.",
+    });
+  }
+};

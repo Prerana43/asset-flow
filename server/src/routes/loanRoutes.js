@@ -9,6 +9,8 @@ import {
   markLoanLost,
   getMyLoans,
   getAllLoans,
+  bulkReturnLoans,
+  exportIssuedLoansCSV,
 } from "../controllers/loanController.js";
 
 import {
@@ -19,6 +21,16 @@ import {
 const router = express.Router();
 
 router.use(protect);
+router.post(
+  "/bulk-return",
+  authorize("LIBRARIAN"),
+  bulkReturnLoans
+);
+router.get(
+  "/export/csv",
+  authorize("LIBRARIAN"),
+  exportIssuedLoansCSV
+);
 
 // Members
 router.post("/", authorize("MEMBER"), requestLoan);

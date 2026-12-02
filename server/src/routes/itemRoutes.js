@@ -16,12 +16,21 @@ import {
   authorize,
 } from "../middleware/authMiddleware.js";
 
+import upload from "../middleware/uploadMiddleware.js";
+import { importItemsCSV } from "../controllers/itemController.js"; 
+
 const router = express.Router();
 
 // All catalogue routes require login
 router.use(protect);
 
 // Members and librarians can view catalogue items
+router.post(
+  "/import",
+  authorize("LIBRARIAN"),
+  upload.single("file"),
+  importItemsCSV
+);
 router.get("/", getItems);
 router.get("/:id", getItemById);
 
