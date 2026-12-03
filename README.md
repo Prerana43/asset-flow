@@ -5,6 +5,12 @@ AssetFlow is a web-based Asset Lending Management System designed to simplify th
 
 It provides separate interfaces for librarians and members, allowing organizations to manage their asset catalogue, handle borrowing requests, track issued items, process returns, and monitor overdue loans.
 
+## Live Demo
+
+- **Live Application:** https://asset-flow-fawn.vercel.app/
+- **Backend API:** https://asset-flow-api.onrender.com
+- **GitHub Repository:** https://github.com/Prerana43/asset-flow
+
 ## 1. Key Features
 
 ### Authentication and Role-Based Access
