@@ -145,3 +145,34 @@ export const login = async (req, res) => {
     });
   }
 };
+
+// GET ALL REGISTERED MEMBERS (LIBRARIAN ONLY)
+export const getMembers = async (req, res) => {
+  try {
+    const members = await prisma.user.findMany({
+      where: {
+        role: "MEMBER",
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+      orderBy: {
+        name: "asc",
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: members,
+    });
+  } catch (error) {
+    console.error("Get members error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch members.",
+    });
+  }
+};
