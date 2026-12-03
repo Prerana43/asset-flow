@@ -419,10 +419,6 @@ Additional project documentation:
 
 ## 13. Screenshots
 
-Add screenshots of the main application pages to the `screenshots/` directory.
-
-Suggested screenshots:
-
 ### Librarian Dashboard
 
 ![Librarian Dashboard](screenshots/librarian-dashboard.png)
