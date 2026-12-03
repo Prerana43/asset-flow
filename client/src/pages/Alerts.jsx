@@ -11,18 +11,19 @@ function Alerts() {
   const [success, setSuccess] = useState("");
 
   const fetchAlerts = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  try {
+    setLoading(true);
+    setError("");
 
-      const response = await api.get("/alerts");
-      setAlerts(response.data.data || []);
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to load alerts.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    const response = await api.get("/alerts");
+
+    setAlerts(response.data.alerts || []);
+  } catch (err) {
+    setError(err.response?.data?.message || "Failed to load alerts.");
+  } finally {
+    setLoading(false);
+  }
+};
 
   useEffect(() => {
     fetchAlerts();
@@ -118,20 +119,20 @@ function Alerts() {
                 >
                   <div className="space-y-1">
                     <h3 className="font-semibold text-gray-800">
-                      {alert.loan?.item?.title || "Unknown item"}
+                      {alert.item?.title || "Unknown item"}
                     </h3>
 
                     <p className="text-sm text-gray-600">
                       Borrower:{" "}
-                      {alert.loan?.borrower?.name ||
-                        alert.loan?.borrower?.email ||
+                      {alert.borrower?.name ||
+                        alert.borrower?.email ||
                         "Unknown"}
                     </p>
 
                     <p className="text-sm text-gray-600">
                       Due date:{" "}
-                      {alert.loan?.dueDate
-                        ? new Date(alert.loan.dueDate).toLocaleDateString()
+                      {alert.dueDate
+                        ? new Date(alert.dueDate).toLocaleDateString()
                         : "Not available"}
                     </p>
                   </div>
